@@ -166,6 +166,12 @@
 .daily-controls button:disabled{opacity:.35;cursor:default}
 .daily-count{font-weight:700;font-size:.9rem;min-width:42px;text-align:center}
 .daily-hint{text-align:center;font-size:.85rem;color:#666;margin:5px 0 0}
+
+/* 산나물 및 재배작물: 블로그 연동 여부와 관계없이 동일 서식 */
+#spring .card, #crops .card {font-size:16px;line-height:1.6;min-width:0;}
+#spring .card h3, #crops .card h3 {font-size:20px;line-height:1.35;margin:0 0 8px;}
+#spring .card p, #crops .card p {font-size:16px;line-height:1.6;margin:0;overflow-wrap:anywhere;word-break:keep-all;}
+#spring .crop-content, #crops .crop-content {display:block;text-decoration:none;color:inherit;font-size:16px;line-height:1.6;}
 </style>
 </head>
 <body>
@@ -241,7 +247,7 @@
       <div class="card" id="crop-ogapi"><div class="emoji">🌱</div><h3>오가피순</h3><p>연한 새순이 올라올 때 채취해 봄나물로 이용합니다.</p></div>
       <div class="card" id="crop-sandureup"><div class="emoji">🌿</div><h3>산두릅</h3><p>산에서 자라는 두릅으로, 봄철 향이 진한 새순을 수확합니다.</p></div>
       <div class="card" id="crop-ttangdureup"><div class="emoji">🌱</div><h3>땅두릅</h3><p>땅에서 굵은 새순이 올라오는 봄철 별미 산나물입니다.</p></div>
-      <div class="card" id="crop-gajuk"><div class="emoji">🍃</div><h3>가죽나물</h3><p>가죽나무의 어린순을 채취해 무침이나 장아찌로 즐깁니다.</p></div>
+      <div class="card" id="crop-gajuk"><div class="emoji">🍃</div><h3>참죽나물</h3><p>참죽나무의 어린순을 채취해 무침이나 장아찌로 즐깁니다.</p></div>
       <div class="card" id="crop-eomnamu"><div class="emoji">🌿</div><h3>엄나무순</h3><p>봄철에 돋는 연한 새순을 채취해 데쳐 먹거나 나물로 즐깁니다.</p></div>
       <div class="card" id="crop-ot"><div class="emoji">🌱</div><h3>옻순</h3><p>봄에 나는 어린순으로, 숙이네농장의 계절 산나물 품목에 포함됩니다.</p></div>
     </div>
@@ -543,6 +549,9 @@ function showDailyPosts(data){
   var seen={};
   var merged=[];
   dailyEntries.concat(legacyDailyEntries).forEach(function(e){
+    var title=((e.title&&e.title.$t)||'').replace(/\s+/g,'');
+    // 판매 안내는 홈공지에서만 표시하고 농장일상에는 넣지 않습니다.
+    if(title.indexOf('숙이네농장판매안내')!==-1) return;
     var key=entryLink(e);
     if(!seen[key]){
       seen[key]=true;
@@ -618,43 +627,82 @@ function showChickenHome(data){
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%ED%99%88%EA%B3%B5%EC%A7%80?alt=json-in-script&amp;max-results=1&amp;callback=showNoticePosts"></script>
 <!-- 예전에 라벨 없이 올린 표고버섯 글은 농장일상 영역에 함께 표시합니다. -->
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default?alt=json-in-script&amp;max-results=50&amp;callback=showFarmPosts"></script>
+
+
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%82%AC%EC%A7%84?alt=json-in-script&amp;max-results=6&amp;callback=showFarmPhotoPosts"></script>
-<script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%9D%BC%EC%83%81?alt=json-in-script&amp;max-results=6&amp;callback=showDailyPosts"></script>
+<script>
+(function(){
+  var all=[], failed=false;
+  var labels=['농장일상','홈공지'];
+  function finish(){
+    showDailyPosts({feed:{entry:all}});
+    if(failed){var box=document.getElementById('daily-posts');if(box){var msg=document.createElement('p');msg.textContent='일부 과거 글을 불러오지 못했습니다. ';var a=document.createElement('a');a.href='https://sooginefarm.blogspot.com/';a.textContent='블로그 전체 글 보기';msg.appendChild(a);box.appendChild(msg);}}
+  }
+  function load(labelIndex,start){
+    if(labelIndex>=labels.length){finish();return;}
+    var cb='farmArchive_'+labelIndex+'_'+start;
+    var sc=document.createElement('script');
+    function cleanup(){delete window[cb];sc.remove();}
+    window[cb]=function(data){
+      var feed=(data&&data.feed)||{}, entries=feed.entry||[];
+      all=all.concat(entries);cleanup();
+      var total=Number(feed.openSearch$totalResults&&feed.openSearch$totalResults.$t);
+      var next=(feed.link||[]).some(function(x){return x.rel==='next';});
+      if(entries.length&&(next||(Number.isFinite(total)&&start+entries.length<=total)||(!Number.isFinite(total)&&entries.length===50))){load(labelIndex,start+entries.length);}
+      else load(labelIndex+1,1);
+    };
+    sc.onerror=function(){cleanup();failed=true;load(labelIndex+1,1);};
+    sc.src='https://sooginefarm.blogspot.com/feeds/posts/default/-/'+encodeURIComponent(labels[labelIndex])+'?alt=json-in-script&max-results=50&start-index='+start+'&callback='+cb;
+    document.body.appendChild(sc);
+  }
+  load(0,1);
+})();
+</script>
 
 
 
 <script>
 (function(){
-  var FARM_ITEMS=[["달래","crop-dureup"],["머위","crop-meowi"],["오가피순","crop-ogapi"],["산두릅","crop-sandureup"],["땅두릅","crop-ttangdureup"],["가죽나물","crop-gajuk"],["엄나무순","crop-eomnamu"],["옻순","crop-ot"],["고추","crop-pepper"],["대봉감","crop-daebong"],["밤","crop-chestnut"],["대추","crop-jujube"],["들깨","crop-perilla"],["땅콩","crop-peanut"]];
-
-  function esc(x){
-    return String(x||'').replace(/[&<>"']/g,function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-    });
-  }
-  function postLink(e){
-    var a=(e.link||[]).filter(function(x){return x.rel==='alternate';})[0];
-    return a ? a.href : '#';
+  var FARM_ITEMS=[["달래","crop-dureup"],["머위","crop-meowi"],["오가피순","crop-ogapi"],["산두릅","crop-sandureup"],["땅두릅","crop-ttangdureup"],["참죽나물","crop-gajuk","가죽나물"],["엄나무순","crop-eomnamu"],["옻순","crop-ot"],["고추","crop-pepper"],["대봉감","crop-daebong"],["밤","crop-chestnut"],["대추","crop-jujube"],["들깨","crop-perilla"],["땅콩","crop-peanut"]];
+  function safeUrl(value){
+    if(!value) return '';
+    try { var u=new URL(value,'https://sooginefarm.blogspot.com/'); return u.protocol==='https:' ? u.href : ''; } catch(e){return '';}
   }
   function updateFixedCard(label,id,data){
-    var box=document.getElementById(id);
-    var entries=data && data.feed && data.feed.entry ? data.feed.entry : [];
-    if(!box || !entries.length) return;
+    var target=document.getElementById(id);
+    var box=target && target.closest('.card');
+    var entries=(data&&data.feed&&data.feed.entry)||[];
+    if(!box || !entries.length) return false;
     var e=entries[0];
     var html=(e.content&&e.content.$t)||(e.summary&&e.summary.$t)||'';
-    var m=html.match(/<img[^>]+src=["']([^"']+)["']/i);
-    var media=m ? '<img class="card-img" src="'+esc(m[1])+'" alt="'+esc(label)+'">' : '<div class="emoji">🌱</div>';
-    var text=html.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim().slice(0,100);
-    box.innerHTML='<a style="text-decoration:none;color:inherit" href="'+esc(postLink(e))+'" target="_blank" rel="noopener noreferrer">'+
-      media+'<h3>'+esc(label)+'</h3><p>'+esc(text)+'</p></a>';
+    var doc=new DOMParser().parseFromString(html,'text/html');
+    var photo='';
+    Array.prototype.some.call(doc.querySelectorAll('img'),function(img){photo=safeUrl(img.getAttribute('src'));return !!photo;});
+    Array.prototype.forEach.call(doc.querySelectorAll('script,style,noscript'),function(el){el.remove();});
+    Array.prototype.forEach.call(doc.querySelectorAll('br,p,div,li,h1,h2,h3,h4'),function(el){el.appendChild(doc.createTextNode(' '));});
+    var text=doc.body.textContent.replace(/\s+/g,' ').trim().slice(0,100);
+    if(!photo && !text) return false;
+    var a=(e.link||[]).filter(function(x){return x.rel==='alternate';})[0];
+    var link=safeUrl(a&&a.href);
+    var content=document.createElement(link?'a':'div'); content.className='crop-content';
+    if(link){content.href=link;content.target='_blank';content.rel='noopener noreferrer';}
+    if(photo){var image=document.createElement('img');image.className='card-img';image.src=photo;image.alt=label;image.loading='lazy';content.appendChild(image);}
+    else {var existing=box.querySelector('.card-img,.emoji');if(existing) content.appendChild(existing.cloneNode(true));}
+    var heading=document.createElement('h3');heading.textContent=label;content.appendChild(heading);
+    var desc=document.createElement('p');var previous=box.querySelector('p');desc.textContent=text||(previous?previous.textContent:'');content.appendChild(desc);
+    box.replaceChildren(content);
+    return true;
   }
-
   FARM_ITEMS.forEach(function(pair,i){
-    var label=pair[0], id=pair[1], cb='soogineFixed'+i;
-    window[cb]=function(data){ updateFixedCard(label,id,data); };
-    var sc=document.createElement('script');
-    sc.src='https://sooginefarm.blogspot.com/feeds/posts/default/-/'+encodeURIComponent(label)+'?alt=json-in-script&max-results=1&callback='+cb;
-    document.body.appendChild(sc);
+    var label=pair[0], id=pair[1], alias=pair[2];
+    function load(feedLabel, suffix, fallback){
+      var cb='soogineFixed'+i+suffix, sc=document.createElement('script');
+      window[cb]=function(data){if(!updateFixedCard(label,id,data)&&fallback) fallback();};
+      sc.onerror=function(){if(fallback) fallback();};
+      sc.src='https://sooginefarm.blogspot.com/feeds/posts/default/-/'+encodeURIComponent(feedLabel)+'?alt=json-in-script&max-results=1&callback='+cb;
+      document.body.appendChild(sc);
+    }
+    load(label,'',alias?function(){load(alias,'legacy',null);}:null);
   });
 })();
 </script>
