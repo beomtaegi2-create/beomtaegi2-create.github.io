@@ -173,6 +173,15 @@
 #spring .card p, #crops .card p {font-size:16px;line-height:1.6;margin:0;overflow-wrap:anywhere;word-break:keep-all;}
 #spring .crop-content, #crops .crop-content {display:block;text-decoration:none;color:inherit;font-size:16px;line-height:1.6;}
 </style>
+<style>
+/* 농장사진: 기존 풍경 사진과 같은 폭, 제목 여백 축소 */
+#farm-photo-posts {margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+#farm-photo-posts .card {padding:0;overflow:hidden;min-width:0;border-radius:18px;}
+#farm-photo-posts .card-img {width:100%;height:auto;max-height:none;object-fit:contain;border-radius:0;margin:0;display:block;}
+#farm-photo-posts .card h3 {font-size:17px;line-height:1.4;margin:0;padding:12px 14px;word-break:keep-all;overflow-wrap:anywhere;}
+#farm-photo-posts .card p {display:none;}
+@media(max-width:700px){#farm-photo-posts{grid-template-columns:1fr;}}
+</style>
 </head>
 <body>
 <header>
@@ -549,9 +558,6 @@ function showDailyPosts(data){
   var seen={};
   var merged=[];
   dailyEntries.concat(legacyDailyEntries).forEach(function(e){
-    var title=((e.title&&e.title.$t)||'').replace(/\s+/g,'');
-    // 판매 안내는 홈공지에서만 표시하고 농장일상에는 넣지 않습니다.
-    if(title.indexOf('숙이네농장판매안내')!==-1) return;
     var key=entryLink(e);
     if(!seen[key]){
       seen[key]=true;
@@ -630,34 +636,7 @@ function showChickenHome(data){
 
 
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%82%AC%EC%A7%84?alt=json-in-script&amp;max-results=6&amp;callback=showFarmPhotoPosts"></script>
-<script>
-(function(){
-  var all=[], failed=false;
-  var labels=['농장일상','홈공지'];
-  function finish(){
-    showDailyPosts({feed:{entry:all}});
-    if(failed){var box=document.getElementById('daily-posts');if(box){var msg=document.createElement('p');msg.textContent='일부 과거 글을 불러오지 못했습니다. ';var a=document.createElement('a');a.href='https://sooginefarm.blogspot.com/';a.textContent='블로그 전체 글 보기';msg.appendChild(a);box.appendChild(msg);}}
-  }
-  function load(labelIndex,start){
-    if(labelIndex>=labels.length){finish();return;}
-    var cb='farmArchive_'+labelIndex+'_'+start;
-    var sc=document.createElement('script');
-    function cleanup(){delete window[cb];sc.remove();}
-    window[cb]=function(data){
-      var feed=(data&&data.feed)||{}, entries=feed.entry||[];
-      all=all.concat(entries);cleanup();
-      var total=Number(feed.openSearch$totalResults&&feed.openSearch$totalResults.$t);
-      var next=(feed.link||[]).some(function(x){return x.rel==='next';});
-      if(entries.length&&(next||(Number.isFinite(total)&&start+entries.length<=total)||(!Number.isFinite(total)&&entries.length===50))){load(labelIndex,start+entries.length);}
-      else load(labelIndex+1,1);
-    };
-    sc.onerror=function(){cleanup();failed=true;load(labelIndex+1,1);};
-    sc.src='https://sooginefarm.blogspot.com/feeds/posts/default/-/'+encodeURIComponent(labels[labelIndex])+'?alt=json-in-script&max-results=50&start-index='+start+'&callback='+cb;
-    document.body.appendChild(sc);
-  }
-  load(0,1);
-})();
-</script>
+<script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%9D%BC%EC%83%81?alt=json-in-script&amp;max-results=6&amp;callback=showDailyPosts"></script>
 
 
 
