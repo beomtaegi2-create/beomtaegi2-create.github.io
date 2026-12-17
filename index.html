@@ -313,6 +313,44 @@
 
 <script>
 var legacyDailyEntries=[];
+var noticeEntries=[], allDailyEntries=[], dailyReady=false;
+var NOTICE_DURATION=5*24*60*60*1000;
+function noticeAge(e,now){
+  var published=Date.parse((e.published&&e.published.$t)||'');
+  return Number.isFinite(published)?now-published:Infinity;
+}
+function isHomeNotice(e){return (e.category||[]).some(function(c){return c.term==='홈공지';});}
+function activeNotice(e,now){var age=noticeAge(e,now);return age>=0&&age<NOTICE_DURATION;}
+function loadAllLabel(label,onData){
+  var entries=[], start=1, pageSize=100;
+  function next(){
+    var cb='farmFeed_'+label.replace(/[^a-zA-Z0-9]/g,'')+'_'+start+'_'+(++loadAllLabel.serial);
+    var sc=document.createElement('script');
+    function cleanup(){delete window[cb];sc.remove();}
+    window[cb]=function(data){
+      var feed=data.feed||{}, batch=feed.entry||[];
+      entries=entries.concat(batch);cleanup();
+      onData({feed:{entry:entries.slice()}});
+      var total=Number(feed.openSearch$totalResults&&feed.openSearch$totalResults.$t);
+      if(batch.length && (Number.isFinite(total)?entries.length<total:batch.length===pageSize)){
+        start+=batch.length;next();
+      }
+    };
+    sc.onerror=function(){cleanup();};
+    sc.src='https://sooginefarm.blogspot.com/feeds/posts/default/-/'+encodeURIComponent(label)+'?alt=json-in-script&max-results='+pageSize+'&start-index='+start+'&orderby=published&callback='+cb;
+    document.body.appendChild(sc);
+  }
+  next();
+}
+loadAllLabel.serial=0;
+function refreshNoticeAndDaily(){
+  var now=Date.now();
+  var active=noticeEntries.filter(function(e){return activeNotice(e,now);}).sort(function(a,b){return noticeAge(a,now)-noticeAge(b,now);});
+  showNoticePosts({feed:{entry:active}});
+  if(dailyReady) renderMergedDaily(now);
+}
+function receiveNoticePosts(data){noticeEntries=(data.feed&&data.feed.entry)||[];refreshNoticeAndDaily();}
+
 
 function entryLink(e){
   var link='#';
@@ -560,10 +598,14 @@ function showJujubePosts(data){
 }
 
 function showDailyPosts(data){
-  var dailyEntries=(data.feed&&data.feed.entry)||[];
+  allDailyEntries=(data.feed&&data.feed.entry)||[];dailyReady=true;renderMergedDaily(Date.now());
+}
+function renderMergedDaily(now){
+  var dailyEntries=allDailyEntries;
   var seen={};
   var merged=[];
-  dailyEntries.concat(legacyDailyEntries).forEach(function(e){
+  dailyEntries.concat(legacyDailyEntries,noticeEntries.filter(function(e){return !activeNotice(e,now);})).forEach(function(e){
+    if(isHomeNotice(e)&&activeNotice(e,now)) return;
     var key=entryLink(e);
     if(!seen[key]){
       seen[key]=true;
@@ -635,14 +677,23 @@ function showChickenHome(data){
 </script>
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EC%B2%AD%EA%B3%84%EB%8B%AD?alt=json-in-script&amp;max-results=1&amp;callback=showChickenHome"></script>
 
-<!-- Blogger에서 라벨을 '홈공지'로 지정한 최신 글 1개를 홈페이지 공지 영역에 표시합니다. -->
-<script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%ED%99%88%EA%B3%B5%EC%A7%80?alt=json-in-script&amp;max-results=1&amp;callback=showNoticePosts"></script>
+<!-- 홈공지: 게시일 기준 5일, 최신 1개 표시 후 농장일상으로 자동 이동 -->
 <!-- 예전에 라벨 없이 올린 표고버섯 글은 농장일상 영역에 함께 표시합니다. -->
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default?alt=json-in-script&amp;max-results=50&amp;callback=showFarmPosts"></script>
 
 
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%82%AC%EC%A7%84?alt=json-in-script&amp;max-results=6&amp;callback=showFarmPhotoPosts"></script>
-<script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%9D%BC%EC%83%81?alt=json-in-script&amp;max-results=6&amp;callback=showDailyPosts"></script>
+<script>
+loadAllLabel('홈공지',receiveNoticePosts);
+loadAllLabel('농장일상',showDailyPosts);
+// 열린 화면에서도 5일 만료 시점 이후 자동으로 갱신합니다.
+var lastNoticeState='';
+setInterval(function(){
+  var now=Date.now();
+  var state=noticeEntries.map(function(e){return activeNotice(e,now)?'1':'0';}).join('');
+  if(state!==lastNoticeState){lastNoticeState=state;refreshNoticeAndDaily();}
+},60000);
+</script>
 
 
 
