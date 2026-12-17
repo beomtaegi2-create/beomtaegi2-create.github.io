@@ -184,6 +184,53 @@
 #farm-photo-posts .farm-image-only > .farm-title-link {display:none;}
 #farm-photo-posts .card p {display:none;}
 @media(max-width:700px){#farm-photo-posts{grid-template-columns:1fr;}}
+
+/* Farm daily only: two posts per row on mobile, three on desktop. */
+#daily-posts{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;}
+#daily-posts>.card{min-width:0;padding:14px;overflow:hidden;overflow-wrap:anywhere;}
+#daily-posts .daily-controls{gap:8px;}
+#daily-posts .daily-controls button{flex:0 0 auto;padding:0;}
+#daily-posts .daily-count{min-width:32px;}
+@media(max-width:700px){
+  #daily-posts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  #daily-posts>.card{padding:7px;border-radius:10px;}
+  #daily-posts .daily-track .card-img{height:clamp(95px,35vw,180px);}
+  #daily-posts .daily-controls{gap:4px;}
+  #daily-posts .daily-controls button{width:28px;height:28px;font-size:20px;}
+  #daily-posts .daily-count{font-size:.78rem;min-width:26px;}
+  #daily-posts .daily-hint{font-size:.75rem;}
+  #daily-posts h3{font-size:15px;line-height:1.4;}
+  #daily-posts p{font-size:13px;line-height:1.5;}
+}
+</style>
+<style>
+#daily-posts{align-items:stretch;}
+#daily-posts>.card{display:flex;flex-direction:column;}
+#daily-posts>.card>a{display:block;min-width:0;}
+#daily-posts h3{font-size:15px;line-height:1.4;margin:8px 0 5px;}
+#daily-posts>.card>a>p{font-size:13px;line-height:1.5;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;max-height:4.5em;}
+#daily-posts .daily-hint{font-size:11px;line-height:1.4;}
+@media(max-width:760px){#daily-posts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}}
+</style>
+<style>
+#daily-posts{grid-template-columns:repeat(2,minmax(0,1fr));}
+#daily-posts .daily-slide{cursor:zoom-in;}
+#daily-posts .daily-track .card-img{height:clamp(120px,35vw,320px);object-fit:cover;}
+#daily-posts .daily-hint{display:none;}
+#daily-more-wrap{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;text-align:center;margin:20px 0 8px;}
+#daily-news .section-title{scroll-margin-top:90px;}
+#daily-more-wrap button,#daily-modal button{cursor:pointer;font:inherit;border:1px solid #b7c8ae;border-radius:10px;background:#fff;color:#23452b;padding:10px 16px;}
+#daily-more-wrap button{font-weight:bold;}
+#daily-more-wrap button[hidden]{display:none;}
+#daily-modal{box-sizing:border-box;width:min(94vw,800px);max-height:90dvh;border:0;border-radius:16px;padding:0;background:#fff;color:#252525;overflow:auto;}
+#daily-modal::backdrop{background:rgba(0,0,0,.8);}
+#daily-modal .dm-head{position:sticky;top:0;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;z-index:1;border-bottom:1px solid #ddd;}
+#daily-modal h2{font-size:1.1rem;margin:0;overflow-wrap:anywhere;}
+#daily-modal .dm-photo{display:block;width:100%;max-height:60dvh;object-fit:contain;background:#171717;touch-action:pan-y;}
+#daily-modal .dm-controls{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px;}
+#daily-modal .dm-controls[hidden],#daily-modal .dm-photo[hidden]{display:none;}
+#daily-modal button:disabled{opacity:.35;}
+#daily-modal .dm-body{padding:8px 18px 24px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:16px;}
 </style>
 </head>
 <body>
@@ -307,6 +354,12 @@
 
 
 
+<dialog id="daily-modal" aria-labelledby="dm-title">
+<div class="dm-head"><h2 id="dm-title"></h2><button type="button" id="dm-close" aria-label="닫기">✕</button></div>
+<img id="dm-photo" class="dm-photo" alt="">
+<div class="dm-controls" id="dm-controls"><button type="button" id="dm-prev" aria-label="이전 사진">‹</button><span id="dm-count" aria-live="polite"></span><button type="button" id="dm-next" aria-label="다음 사진">›</button></div>
+<div class="dm-body" id="dm-body"></div>
+</dialog>
 <footer>
   © 숙이네농장 · 직접 키우고 직접 수확합니다.
 </footer>
@@ -368,21 +421,53 @@ function showFarmPosts(data){
   });
 }
 
+var dailyLimit=6, dailyPageEntries=[], dailyPageBox=null;
+var dmPhotos=[],dmIndex=0,dmReturn=null,dmScroll=0,dmOldOverflow='';
+function dailyText(html){
+ var d=new DOMParser().parseFromString(html,'text/html');
+ d.querySelectorAll('script,style,noscript').forEach(function(n){n.remove();});
+ d.querySelectorAll('br').forEach(function(n){n.replaceWith(d.createTextNode('\n'));});
+ d.querySelectorAll('p,div,li,h1,h2,h3,h4').forEach(function(n){n.appendChild(d.createTextNode('\n'));});
+ return d.body.textContent.replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function dailyPhotos(html,title){
+ var d=new DOMParser().parseFromString(html,'text/html'), photos=[], seen=new Set();
+ d.querySelectorAll('img').forEach(function(img){
+  try{var src=img.getAttribute('src');if(!src)return;var u=new URL(src,'https://sooginefarm.blogspot.com/');if(u.protocol!=='https:'||seen.has(u.href))return;seen.add(u.href);photos.push({src:u.href,alt:img.getAttribute('alt')||title});}catch(e){}
+ });return photos;
+}
+function drawDailyModal(){
+ var img=document.getElementById('dm-photo'), controls=document.getElementById('dm-controls');
+ img.hidden=!dmPhotos.length;controls.hidden=dmPhotos.length<2;
+ if(dmPhotos.length){img.src=dmPhotos[dmIndex].src;img.alt=dmPhotos[dmIndex].alt;}else img.removeAttribute('src');
+ document.getElementById('dm-count').textContent=(dmIndex+1)+' / '+dmPhotos.length;
+ document.getElementById('dm-prev').disabled=dmIndex===0;document.getElementById('dm-next').disabled=dmIndex>=dmPhotos.length-1;
+}
+function openDailyModal(title,html,photos,index,trigger){
+ var d=document.getElementById('daily-modal');dmReturn=trigger;dmScroll=window.scrollY;dmOldOverflow=document.body.style.overflow;
+ dmPhotos=photos;dmIndex=index||0;document.getElementById('dm-title').textContent=title;document.getElementById('dm-body').textContent=dailyText(html);drawDailyModal();
+ d.showModal();d.scrollTop=0;document.body.style.overflow='hidden';document.getElementById('dm-close').focus({preventScroll:true});
+}
+function moveDailyModal(step){var n=dmIndex+step;if(n>=0&&n<dmPhotos.length){dmIndex=n;drawDailyModal();}}
+(function(){var d=document.getElementById('daily-modal'),img=document.getElementById('dm-photo'),startX=0,startY=0;
+ document.getElementById('dm-close').onclick=function(){d.close();};
+ document.getElementById('dm-prev').onclick=function(){moveDailyModal(-1);};document.getElementById('dm-next').onclick=function(){moveDailyModal(1);};
+ d.addEventListener('close',function(){document.body.style.overflow=dmOldOverflow;window.scrollTo(0,dmScroll);if(dmReturn&&dmReturn.isConnected)dmReturn.focus({preventScroll:true});img.removeAttribute('src');});
+ d.addEventListener('click',function(e){if(e.target===d){var r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});
+ d.addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();moveDailyModal(e.key==='ArrowLeft'?-1:1);}});
+ img.addEventListener('touchstart',function(e){startX=e.changedTouches[0].clientX;startY=e.changedTouches[0].clientY;},{passive:true});
+ img.addEventListener('touchend',function(e){var x=e.changedTouches[0].clientX-startX,y=e.changedTouches[0].clientY-startY;if(Math.abs(x)>45&&Math.abs(x)>Math.abs(y)*1.3)moveDailyModal(x<0?1:-1);},{passive:true});
+})();
 function appendPostGallery(card,title,link,html){
     var doc=new DOMParser().parseFromString(html,'text/html');
     var gallery=document.createElement('div');gallery.className='daily-gallery';
     var track=document.createElement('div');track.className='daily-track';
     track.setAttribute('aria-label',title+' 사진');
-    var photos=[],seen={};
-    Array.prototype.forEach.call(doc.querySelectorAll('img'),function(img){
-      try{var url=new URL(img.getAttribute('src')||'', 'https://sooginefarm.blogspot.com/');
-        if(!img.getAttribute('src')||url.protocol!=='https:'||seen[url.href]) return;
-        seen[url.href]=true;photos.push({src:url.href,alt:img.getAttribute('alt')||title});
-      }catch(err){}
-    });
+    var photos=dailyPhotos(html,title);
     photos.forEach(function(photo,i){
       var slide=document.createElement('a');slide.className='daily-slide';slide.href=link;slide.target='_blank';slide.rel='noopener noreferrer';
       var img=document.createElement('img');img.className='card-img';img.src=photo.src;img.alt=photo.alt+' ('+(i+1)+'/'+photos.length+')';img.loading='lazy';img.draggable=false;
+      slide.addEventListener('click',function(ev){ev.preventDefault();openDailyModal(title,html,photos,i,slide);});
       slide.appendChild(img);track.appendChild(slide);
     });
     if(photos.length){gallery.appendChild(track);card.appendChild(gallery);}
@@ -402,22 +487,41 @@ function appendPostGallery(card,title,link,html){
     }
 }
 
+function appendDailyCard(box,e){
+ var title=(e.title&&e.title.$t)||'농장일상',link=entryLink(e),html=(e.content&&e.content.$t)||(e.summary&&e.summary.$t)||'';
+ var card=document.createElement('div');card.className='card';
+ appendPostGallery(card,title,link,html);
+ var info=document.createElement('a');info.href=link;info.style.cssText='text-decoration:none;color:inherit';
+ var h=document.createElement('h3');h.textContent=title;info.appendChild(h);
+ var desc=document.createElement('p');desc.textContent=dailyText(html).replace(/\s+/g,' ').trim();info.appendChild(desc);
+ info.addEventListener('click',function(ev){ev.preventDefault();openDailyModal(title,html,dailyPhotos(html,title),0,info);});
+ card.appendChild(info);box.appendChild(card);
+}
+function updateDailyMore(){
+ var wrap=document.getElementById('daily-more-wrap');
+ if(!wrap){
+   wrap=document.createElement('div');wrap.id='daily-more-wrap';
+   var btn=document.createElement('button');btn.type='button';btn.id='daily-more';btn.setAttribute('aria-controls','daily-posts');
+   btn.addEventListener('click',function(){var old=dailyLimit;dailyLimit+=6;dailyPageEntries.slice(old,dailyLimit).forEach(function(e){appendDailyCard(dailyPageBox,e);});updateDailyMore();});
+   var fold=document.createElement('button');fold.type='button';fold.id='daily-fold';fold.textContent='접기 · 처음으로 ↑';fold.setAttribute('aria-controls','daily-posts');
+   fold.addEventListener('click',function(){
+     dailyLimit=6;
+     while(dailyPageBox.children.length>6)dailyPageBox.lastElementChild.remove();
+     updateDailyMore();
+     var heading=document.querySelector('#daily-news .section-title');
+     if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});heading.scrollIntoView({behavior:'smooth',block:'start'});}
+   });
+   wrap.appendChild(btn);wrap.appendChild(fold);dailyPageBox.after(wrap);
+ }
+ var btn=document.getElementById('daily-more');btn.hidden=dailyPageEntries.length<=dailyLimit;btn.textContent='농장 이야기 더 보기 ＋ ('+Math.min(dailyLimit,dailyPageEntries.length)+' / '+dailyPageEntries.length+')';
+ document.getElementById('daily-fold').hidden=!(dailyLimit>6&&dailyPageEntries.length>6);
+}
 function renderDailyCards(data,boxId,emptyText){
-  var box=document.getElementById(boxId); if(!box) return;
-  box.innerHTML='';
-  var entries=(data.feed&&data.feed.entry)||[];
-  if(!entries.length){var empty=document.createElement('div');empty.className='card';empty.textContent=emptyText;box.appendChild(empty);return;}
-  entries.forEach(function(e){
-    var title=(e.title&&e.title.$t)||'농장일상';
-    var link=entryLink(e);
-    var html=(e.content&&e.content.$t)||(e.summary&&e.summary.$t)||'';
-    var card=document.createElement('div');card.className='card';
-    appendPostGallery(card,title,link,html);
-    var info=document.createElement('a');info.href=link;info.target='_blank';info.rel='noopener noreferrer';info.style.cssText='text-decoration:none;color:inherit';
-    var h=document.createElement('h3');h.textContent=title;info.appendChild(h);
-    var text=html.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
-    var desc=document.createElement('p');desc.textContent=text;info.appendChild(desc);card.appendChild(info);box.appendChild(card);
-  });
+ var box=document.getElementById(boxId);if(!box)return;
+ dailyPageBox=box;dailyPageEntries=(data.feed&&data.feed.entry)||[];box.innerHTML='';
+ if(!dailyPageEntries.length){var empty=document.createElement('div');empty.className='card';empty.textContent=emptyText;box.appendChild(empty);}
+ else dailyPageEntries.slice(0,dailyLimit).forEach(function(e){appendDailyCard(box,e);});
+ updateDailyMore();
 }
 
 function showPostsInBox(data, boxId, emptyText){
@@ -606,6 +710,7 @@ function renderMergedDaily(now){
   var merged=[];
   dailyEntries.concat(legacyDailyEntries,noticeEntries.filter(function(e){return !activeNotice(e,now);})).forEach(function(e){
     if(isHomeNotice(e)&&activeNotice(e,now)) return;
+    if(/숙이네농장\s*판매\s*안내/.test((e.title&&e.title.$t)||'')) return;
     var key=entryLink(e);
     if(!seen[key]){
       seen[key]=true;
