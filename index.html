@@ -375,22 +375,24 @@ function noticeAge(e,now){
 function isHomeNotice(e){return (e.category||[]).some(function(c){return c.term==='홈공지';});}
 function activeNotice(e,now){var age=noticeAge(e,now);return age>=0&&age<NOTICE_DURATION;}
 function loadAllLabel(label,onData){
-  var entries=[], start=1, pageSize=100;
+  var entries=[], start=1, pageSize=50, retries=0;
   function next(){
     var cb='farmFeed_'+label.replace(/[^a-zA-Z0-9]/g,'')+'_'+start+'_'+(++loadAllLabel.serial);
     var sc=document.createElement('script');
-    function cleanup(){delete window[cb];sc.remove();}
+    var timer;
+    function cleanup(){clearTimeout(timer);delete window[cb];sc.remove();}
+    function failed(){cleanup();if(retries++<3){setTimeout(next,800*retries);}else if(!entries.length){onData({feed:{entry:[]}});}}
     window[cb]=function(data){
       var feed=data.feed||{}, batch=feed.entry||[];
-      entries=entries.concat(batch);cleanup();
+      entries=entries.concat(batch);cleanup();retries=0;
       onData({feed:{entry:entries.slice()}});
       var total=Number(feed.openSearch$totalResults&&feed.openSearch$totalResults.$t);
       if(batch.length && (Number.isFinite(total)?entries.length<total:batch.length===pageSize)){
         start+=batch.length;next();
       }
     };
-    sc.onerror=function(){cleanup();};
-    sc.src='https://sooginefarm.blogspot.com/feeds/posts/default/-/'+encodeURIComponent(label)+'?alt=json-in-script&max-results='+pageSize+'&start-index='+start+'&orderby=published&callback='+cb;
+    sc.onerror=failed;timer=setTimeout(failed,15000);
+    sc.src='https://sooginefarm.blogspot.com/feeds/posts/default'+(label?'/-/'+encodeURIComponent(label):'')+'?alt=json-in-script&max-results='+pageSize+'&start-index='+start+'&orderby=published&callback='+cb+'&_='+Date.now();
     document.body.appendChild(sc);
   }
   next();
@@ -398,7 +400,7 @@ function loadAllLabel(label,onData){
 loadAllLabel.serial=0;
 function refreshNoticeAndDaily(){
   var now=Date.now();
-  var active=noticeEntries.filter(function(e){return activeNotice(e,now);}).sort(function(a,b){return noticeAge(a,now)-noticeAge(b,now);});
+  var active=noticeEntries.concat(legacyDailyEntries.filter(isHomeNotice)).filter(function(e){return activeNotice(e,now);}).sort(function(a,b){return noticeAge(a,now)-noticeAge(b,now);});
   showNoticePosts({feed:{entry:active}});
   if(dailyReady) renderMergedDaily(now);
 }
@@ -417,8 +419,9 @@ function showFarmPosts(data){
     var labels=(e.category||[]).map(function(c){return c.term;});
     var title=(e.title&&e.title.$t)||'';
     var noMainLabel=labels.indexOf('농작물')===-1 && labels.indexOf('농장일상')===-1;
-    return noMainLabel && /표고|버섯/.test(title);
+    return labels.some(function(l){return /^(농장일상|홈공지)$/.test((l||'').replace(/\s/g,''));}) || /송년회|시골집|어머니|군불|굴뚝|연주회|표고|버섯/.test(title);
   });
+  dailyReady=true;refreshNoticeAndDaily();
 }
 
 var dailyLimit=6, dailyPageEntries=[], dailyPageBox=null;
@@ -662,7 +665,7 @@ function showCropPosts(data){
   var merged=[];
 
   cropEntries.forEach(function(e){
-    var key=entryLink(e);
+    var key=(e.id&&e.id.$t)||entryLink(e);
     if(!seen[key]){
       seen[key]=true;
       merged.push(e);
@@ -708,10 +711,13 @@ function renderMergedDaily(now){
   var dailyEntries=allDailyEntries;
   var seen={};
   var merged=[];
-  dailyEntries.concat(legacyDailyEntries,noticeEntries.filter(function(e){return !activeNotice(e,now);})).forEach(function(e){
-    if(isHomeNotice(e)&&activeNotice(e,now)) return;
+  var active=noticeEntries.concat(legacyDailyEntries.filter(isHomeNotice)).filter(function(e){return activeNotice(e,now);}).sort(function(a,b){return noticeAge(a,now)-noticeAge(b,now);});
+  var displayed=active[0];
+  var displayedKey=displayed&&((displayed.id&&displayed.id.$t)||entryLink(displayed));
+  dailyEntries.concat(legacyDailyEntries,noticeEntries).forEach(function(e){
+    if(displayedKey&&((e.id&&e.id.$t)||entryLink(e))===displayedKey) return;
     if(/숙이네농장\s*판매\s*안내/.test((e.title&&e.title.$t)||'')) return;
-    var key=entryLink(e);
+    var key=(e.id&&e.id.$t)||entryLink(e);
     if(!seen[key]){
       seen[key]=true;
       merged.push(e);
@@ -784,7 +790,7 @@ function showChickenHome(data){
 
 <!-- 홈공지: 게시일 기준 5일, 최신 1개 표시 후 농장일상으로 자동 이동 -->
 <!-- 예전에 라벨 없이 올린 표고버섯 글은 농장일상 영역에 함께 표시합니다. -->
-<script src="https://sooginefarm.blogspot.com/feeds/posts/default?alt=json-in-script&amp;max-results=50&amp;callback=showFarmPosts"></script>
+<script>loadAllLabel('',showFarmPosts);</script>
 
 
 <script src="https://sooginefarm.blogspot.com/feeds/posts/default/-/%EB%86%8D%EC%9E%A5%EC%82%AC%EC%A7%84?alt=json-in-script&amp;max-results=6&amp;callback=showFarmPhotoPosts"></script>
