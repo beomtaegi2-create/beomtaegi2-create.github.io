@@ -179,6 +179,9 @@
 #farm-photo-posts .card {padding:0;overflow:hidden;min-width:0;border-radius:18px;}
 #farm-photo-posts .card-img {width:100%;height:auto;max-height:none;object-fit:contain;border-radius:0;margin:0;display:block;}
 #farm-photo-posts .card h3 {font-size:17px;line-height:1.4;margin:0;padding:12px 14px;word-break:keep-all;overflow-wrap:anywhere;}
+#farm-photo-posts .farm-image-frame {position:relative;display:block;}
+#farm-photo-posts .farm-image-frame span {position:absolute;left:0;right:0;bottom:0;padding:42px 14px 11px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:white;font-weight:800;word-break:keep-all;overflow-wrap:anywhere;pointer-events:none;}
+#farm-photo-posts .farm-image-only > .farm-title-link {display:none;}
 #farm-photo-posts .card p {display:none;}
 @media(max-width:700px){#farm-photo-posts{grid-template-columns:1fr;}}
 </style>
@@ -491,7 +494,8 @@ function showFarmPhotoPosts(data){
       }
       if(tag==='img'){
         var photoLink=document.createElement('a'); photoLink.href=link; photoLink.target='_blank';
-        photoLink.rel='noopener noreferrer'; photoLink.appendChild(out); media.appendChild(photoLink);
+        photoLink.rel='noopener noreferrer'; photoLink.className='farm-image-frame'; photoLink.appendChild(out);
+        var caption=document.createElement('span'); caption.textContent=title; photoLink.appendChild(caption); media.appendChild(photoLink);
       } else media.appendChild(out);
     });
     var img=media.innerHTML;
@@ -500,7 +504,9 @@ function showFarmPhotoPosts(data){
     info.style.cssText='text-decoration:none;color:inherit';
     var heading=document.createElement('h3'); heading.textContent=title; info.appendChild(heading);
     var description=document.createElement('p'); description.textContent=text; info.appendChild(description);
-    return '<div class="card">'+img+info.outerHTML+'</div>';
+    info.className='farm-title-link';
+    var imageOnly=media.querySelector('img')&&!media.querySelector('iframe,video');
+    return '<div class="card'+(imageOnly?' farm-image-only':'')+'">'+img+info.outerHTML+'</div>';
   }).join('');
 }
 
