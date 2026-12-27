@@ -461,6 +461,13 @@ function drawDailyModal(){
 }
 function openDailyModal(title,html,photos,index,trigger){
  var d=document.getElementById('daily-modal');dmReturn=trigger;dmScroll=window.scrollY;dmOldOverflow=document.body.style.overflow;
+ // Only the selected farm-photo card may supply the enlarged photo.
+ if(trigger&&trigger.closest('#photos')){
+  var selectedCard=trigger.closest('.card');
+  var selectedImage=(trigger.querySelector&&trigger.querySelector('img'))||(selectedCard&&selectedCard.querySelector('img'));
+  photos=selectedImage?[{src:selectedImage.getAttribute('src')||selectedImage.src,alt:selectedImage.alt||title}]:photos.slice(index||0,(index||0)+1);
+  index=0;
+ }
  dmPhotos=photos;dmIndex=index||0;document.getElementById('dm-title').textContent=title;document.getElementById('dm-body').textContent=dailyText(html);drawDailyModal();
  d.showModal();d.scrollTop=0;document.body.style.overflow='hidden';document.getElementById('dm-close').focus({preventScroll:true});
 }
@@ -818,7 +825,7 @@ function renderMergedDaily(now){
         if(name)imageTitles.set(src,name);
        }catch(err){}
       });
-      other.set(key,pics.map(function(p,i){return {name:imageTitles.get(p.src)||t+' '+(i+1),entry:e,singlePhoto:p,allPhotos:pics,photoIndex:i,body:html};}));
+      other.set(key,pics.map(function(p,i){return {name:imageTitles.get(p.src)||t+' '+(i+1),entry:e,singlePhoto:p,body:html};}));
      }else other.set(key,[row]);
     }
    });
@@ -853,7 +860,7 @@ function renderMergedDaily(now){
  .then(function(html){var doc=new DOMParser().parseFromString(html,'text/html');
   var oldCards=Array.from(doc.querySelectorAll('#photos .cards > .card'));
   var pics=oldCards.map(function(c){var im=c.querySelector('img'), h=c.querySelector('h3');return {src:im&&im.getAttribute('src'),alt:(h&&h.textContent.trim()||'').replace('농장에서 키우는 닭과 청계알','농장에서 키우는 청계닭')};}).filter(function(p){return p.src&&p.src.indexOf('data:image/')===0;});
-  originalRows=pics.map(function(p,i){return {name:p.alt,entry:{},singlePhoto:p,allPhotos:pics,photoIndex:i,body:''};});update();
+  originalRows=pics.map(function(p,i){return {name:p.alt,entry:{},singlePhoto:p,body:''};});update();
  }).catch(function(){console.warn('기존 농장사진 보관본을 불러오지 못했습니다.');});
  function mergePhotos(){var m=new Map();fullEntries.concat(photoEntries).forEach(function(e){m.set((e.id&&e.id.$t)||entryLink(e),e);});return Array.from(m.values());}
  function apply(entries){groups.forEach(function(g){g.rows=rowsFor(g,entries);render(g);});}
