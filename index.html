@@ -773,14 +773,19 @@ function renderMergedDaily(now){
    var a=document.createElement('a');a.href=entryLink(r.entry);a.style.cssText='display:block;text-decoration:none;color:inherit';
    var im=document.createElement('img');im.className='card-img';im.src=photo.src;im.alt=r.name;im.loading='lazy';a.appendChild(im);
    var h=document.createElement('h3');h.textContent=r.name;a.appendChild(h);
-   a.onclick=function(ev){ev.preventDefault();openDailyModal(r.name,r.body,r.allPhotos,r.photoIndex,a);};el.appendChild(a);g.box.appendChild(el);return;
+   a.onclick=function(ev){ev.preventDefault();openDailyModal(r.name,r.body,[photo],0,a);};el.appendChild(a);g.box.appendChild(el);return;
   }
   var e=r.entry, base=r.item&&r.item.fallback, fallbackText=base&&base.querySelector('p'), fallbackImg=base&&base.querySelector('img'), fallbackEmoji=base&&base.querySelector('.emoji');
   var html=e&&((e.content&&e.content.$t)||(e.summary&&e.summary.$t))||'';
   if(!dailyText(html)&&fallbackText)html+= '<p>'+safeText(fallbackText.textContent)+'</p>';
   var link=e?entryLink(e):'#', el=document.createElement('div');el.className='card';if(r.item)el.id=r.item[1];
   var photos=dailyPhotos(html,r.name);
-  if(photos.length){appendPostGallery(el,r.name,link,html);}
+  if(g.id==='photos'&&photos.length){
+   photos=photos.slice(0,1);
+   var photoLink=document.createElement('a');photoLink.href=link;photoLink.style.cssText='display:block;text-decoration:none;color:inherit';
+   var photoImg=document.createElement('img');photoImg.className='card-img';photoImg.src=photos[0].src;photoImg.alt=r.name;photoImg.loading='lazy';photoLink.appendChild(photoImg);
+   photoLink.onclick=function(ev){ev.preventDefault();openDailyModal(r.name,html,photos,0,photoLink);};el.appendChild(photoLink);
+  }else if(photos.length){appendPostGallery(el,r.name,link,html);}
   else if(fallbackImg){var im=fallbackImg.cloneNode(true);im.loading='lazy';var a=document.createElement('a');a.href=link;a.appendChild(im);photos=[{src:im.src,alt:r.name}];a.onclick=function(ev){ev.preventDefault();openDailyModal(r.name,html,photos,0,a);};el.appendChild(a);}
   else if(fallbackEmoji){el.appendChild(fallbackEmoji.cloneNode(true));}
   var info=document.createElement('a');info.href=link;info.style.cssText='display:block;text-decoration:none;color:inherit';
